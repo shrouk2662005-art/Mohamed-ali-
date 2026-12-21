@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fireworks Bridge</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #07080c;
+      color: #cfd6e4;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    #scene {
+      width: 100%;
+      max-width: 720px;
+      height: 62vh;
+      display: block;
+      touch-action: manipulation;
+    }
+    .code-window {
+      width: 100%;
+      max-width: 720px;
+      background: #141720;
+      border-top: 1px solid #262c3d;
+      padding: 12px 16px 24px;
+    }
+    .code-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+      font-size: 13px;
+      opacity: 0.85;
+    }
+    .dots { display: flex; gap: 6px; }
+    .dots i { width: 10px; height: 10px; border-radius: 50%; display: block; }
+    .dots i:nth-child(1) { background: #ff5f56; }
+    .dots i:nth-child(2) { background: #ffbd2e; }
+    .dots i:nth-child(3) { background: #27c93f; }
+    pre {
+      font-size: 12px;
+      line-height: 1.55;
+      overflow-x: auto;
+      direction: ltr;
+      text-align: left;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+
+  <div class="code-window">
+    <div class="code-header">
+      <span class="dots"><i></i><i></i><i></i></span>
+      <span class="filename">fireworks.js</span>
+    </div>
+    <pre><code id="code-preview"></code></pre>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("scene");
+    const ctx = canvas.getContext("2d");
+
+    let w, h;
+    function resize() {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      w = rect.width;
+      h = rect.height;
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    resize();
+    window.addEventListener("resize", resize);
+
+    const stars = Array.from({ length: 90 }, () => ({
+      x: Math.random(),
+      y: Math.random() * 0.72,
+      r: Math.random() * 1.4 + 0.3,
+      a: Math.random()
+    }));
+
+    const sparks = [];
+    const shells = [];
+
+    function spawnShell(xPos = null, targetY = null) {
+      shells.push({
+        x: xPos ?? w * (0.25 + Math.random() * 0.5),
+        y: h * 0.78,
+        vx: (Math.random() - 0.5) * 1.2,
+        vy: -(6.5 + Math.random() * 2.5),
+        targetY: targetY ?? h * (0.18 + Math.random() * 0.25),
+        hue: 265 + Math.random() * 60
+      });
+    }
+
+    function explode(x, y, hue) {
+      const count = 90;
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.15;
+        const speed = 1.2 + Math.random() * 4.2;
+        sparks.push({
+          x, y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          alpha: 1,
+          decay: 0.012 + Math.random() * 0.014,
+          hue
+        });
+      }
+    }
+
+    function drawBridge() {
+      const deckY = h * 0.82;
+      const t1 = w * 0.33;
+      const t2 = w * 0.67;
+      const topY = h * 0.54;
+
+      ctx.save();
+      ctx.strokeStyle = "#4b4f68";
+      ctx.lineWidth = 2;
+
+      ctx.beginPath();
+      ctx.moveTo(0, deckY);
+      ctx.lineTo(w, deckY);
+      ctx.stroke();
+
+      for (const tx of [t1, t2]) {
+        ctx.beginPath();
+        ctx.moveTo(tx - 10, deckY);
+        ctx.lineTo(tx - 6, topY);
+        ctx.moveTo(tx + 10, deckY);
+        ctx.lineTo(tx + 6, topY);
+        ctx.stroke();
+
+        ctx.fillStyle = "#ff4d4d";
+        ctx.beginPath();
+        ctx.arc(tx, topY - 3, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.strokeStyle = "rgba(180, 185, 220, 0.45)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(0, deckY - 6);
+      ctx.quadraticCurveTo(t1 * 0.5, deckY - 12, t1, topY);
+      ctx.quadraticCurveTo((t1 + t2) * 0.5, deckY + 12, t2, topY);
+      ctx.quadraticCurveTo(t2 + (w - t2) * 0.5, deckY - 12, w, deckY - 6);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    canvas.addEventListener("pointerdown", (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = Math.min(e.clientY - rect.top, h * 0.45);
+      spawnShell(x, y);
+    });
+
+    let timer = 0;
+    function loop() {
+      ctx.fillStyle = "rgba(7, 8, 12, 0.22)";
+      ctx.fillRect(0, 0, w, h);
+
+      for (const s of stars) {
+        s.a += 0.02;
+        ctx.fillStyle = `rgba(255,255,255,${0.35 + 0.45 * Math.sin(s.a)})`;
+        ctx.fillRect(s.x * w, s.y * h, s.r, s.r);
+      }
+
+      drawBridge();
+
+      if (++timer % 45 === 0) spawnShell();
+
+      for (let i = shells.length - 1; i >= 0; i--) {
+        const sh = shells[i];
+        sh.x += sh.vx;
+        sh.y += sh.vy;
+        sh.vy += 0.09;
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(sh.x, sh.y, 2.5, 2.5);
+        if (sh.vy >= 0 || sh.y <= sh.targetY) {
+          explode(sh.x, sh.y, sh.hue);
+          shells.splice(i, 1);
+        }
+      }
+
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const p = sparks[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vx *= 0.985;
+        p.vy = p.vy * 0.985 + 0.05;
+        p.alpha -= p.decay;
+        ctx.fillStyle = `hsla(${p.hue}, 85%, 82%, ${Math.max(p.alpha, 0)})`;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+        if (p.alpha <= 0) sparks.splice(i, 1);
+      }
+
+      requestAnimationFrame(loop);
+    }
+    loop();
+
+    document.getElementById("code-preview").textContent =
+`for (const shell of shells) {
+  if (shell.rising) ascent(shell);
+  else bloom(shell.pos, shell.hue);
+}`;
+  </script>
+</body>
+</html>
